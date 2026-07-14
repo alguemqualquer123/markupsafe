@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import collections.abc as cabc
+import re
 import string
 import typing as t
 
@@ -11,6 +12,9 @@ except ImportError:
 
 if t.TYPE_CHECKING:
     import typing_extensions as te
+
+_strip_comments_re = re.compile(r"<!--.*?-->", re.DOTALL)
+_strip_tags_re = re.compile(r"<.*?>", re.DOTALL)
 
 
 class _HasHTML(t.Protocol):
@@ -203,27 +207,9 @@ class Markup(str):
         >>> Markup("Main &raquo;\t<em>About</em>").striptags()
         'Main » About'
         """
-        value = str(self)
-
-        # Look for comments then tags separately. Otherwise, a comment that
-        # contains a tag would end early, leaving some of the comment behind.
-
-        # keep finding comment start marks
-        while (start := value.find("<!--")) != -1:
-            # find a comment end mark beyond the start, otherwise stop
-            if (end := value.find("-->", start)) == -1:
-                break
-
-            value = f"{value[:start]}{value[end + 3 :]}"
-
-        # remove tags using the same method
-        while (start := value.find("<")) != -1:
-            if (end := value.find(">", start)) == -1:
-                break
-
-            value = f"{value[:start]}{value[end + 1 :]}"
-
-        # collapse spaces
+        # Use two regexes to avoid ambiguous matches.
+        value = _strip_comments_re.sub("", self)
+        value = _strip_tags_re.sub("", value)
         value = " ".join(value.split())
         return self.__class__(value).unescape()
 
